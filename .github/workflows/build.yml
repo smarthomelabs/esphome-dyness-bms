@@ -1,0 +1,17 @@
+name: build
+on: [push, pull_request]
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install esphome
+      - name: test config with local package
+        run: |
+          mkdir -p .build
+          sed '/^packages:/,$d' examples/dyness-waveshare.yaml > .build/test.yaml
+          printf 'packages:\n  dyness: !include ../packages/dyness_can.yaml\n' >> .build/test.yaml
+          printf 'dyness_bms_api_key: "%s"\nota_password: "x"\nwifi_ssid: "x"\nwifi_password: "xxxxxxxx"\n' "$(head -c32 /dev/urandom | base64)" > .build/secrets.yaml
+          esphome compile .build/test.yaml

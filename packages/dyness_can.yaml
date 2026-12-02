@@ -1,0 +1,346 @@
+# esphome-dyness-bms — Dyness HV battery (STACK100 / Tower) BMS over CAN, listen-only.
+# Decodes the Pylontech-HV style frames the Dyness BDU sends to the inverter (0x4210–0x42F0,
+# 29-bit IDs, little endian) and exposes them as Home Assistant entities.
+#
+# The node NEVER transmits: the controller runs in LISTENONLY mode, so it does not even ACK.
+# The inverter keeps polling the BMS exactly as before; we only read along.
+#
+# Required substitutions (defaults below): see examples/dyness-waveshare.yaml.
+
+substitutions:
+  can_tx_pin: GPIO15          # Waveshare ESP32-S3-RS485-CAN
+  can_rx_pin: GPIO16
+  can_bit_rate: 500KBPS
+  update_interval: 10s        # how often entities are pushed to HA (frames arrive ~1/s)
+  stale_after_ms: "30000"     # entities go 'unknown' when a frame type is older than this
+
+globals:
+  # last payload + receive time for 0x4200..0x42F0, indexed by (id >> 4) & 0xF
+  - id: dy_frame
+    type: std::array<std::array<uint8_t, 8>, 16>
+    initial_value: "std::array<std::array<uint8_t, 8>, 16>{}"
+  - id: dy_seen
+    type: std::array<uint32_t, 16>
+    initial_value: "std::array<uint32_t, 16>{}"
+  - id: dy_frames_rx
+    type: uint32_t
+    initial_value: "0"
+
+canbus:
+  - platform: esp32_can
+    id: dyness_bus
+    tx_pin: ${can_tx_pin}
+    rx_pin: ${can_rx_pin}
+    can_id: 0
+    bit_rate: ${can_bit_rate}
+    mode: LISTENONLY
+    on_frame:
+      - can_id: 0x4200
+        can_id_mask: 0x1FFFFF00
+        use_extended_id: true
+        then:
+          - lambda: |-
+              id(dy_frames_rx)++;
+              uint8_t i = (can_id >> 4) & 0xF;
+              auto &f = id(dy_frame)[i];
+              f.fill(0);
+              for (size_t n = 0; n < x.size() && n < 8; n++) f[n] = x[n];
+              id(dy_seen)[i] = millis();
+              ESP_LOGD("dyness", "EXT %08X [%d] %02X %02X %02X %02X %02X %02X %02X %02X", can_id,
+                       (int) x.size(), f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+      # everything else is only logged (DEBUG) so tools/can_capture.py can record it
+      - can_id: 0
+        can_id_mask: 0
+        use_extended_id: true
+        then:
+          - lambda: |-
+              if ((can_id & 0x1FFFFF00) == 0x4200) return;
+              char h[25] = {0};
+              for (size_t n = 0; n < x.size() && n < 8; n++) snprintf(h + 3 * n, 4, "%02X ", x[n]);
+              ESP_LOGD("dyness", "EXT %08X [%d] %s", can_id, (int) x.size(), h);
+      - can_id: 0
+        can_id_mask: 0
+        use_extended_id: false
+        then:
+          - lambda: |-
+              char h[25] = {0};
+              for (size_t n = 0; n < x.size() && n < 8; n++) snprintf(h + 3 * n, 4, "%02X ", x[n]);
+              ESP_LOGD("dyness", "STD %03X [%d] %s", can_id, (int) x.size(), h);
+
+# helpers used in the lambdas below:
+#   fresh(i)  -> frame 0x42i0 received within stale_after_ms
+#   u16(i,o)  -> little-endian uint16 at byte o of frame 0x42i0
+#define-like snippets are inlined because ESPHome lambdas cannot share functions without includes.
+
+sensor:
+  # ---- 0x4210: pack voltage / current / BMS temperature / SOC / SOH
+  - platform: template
+    name: Voltage
+    id: dy_voltage
+    unit_of_measurement: V
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[1] > ${stale_after_ms} || id(dy_seen)[1] == 0) return NAN;
+      auto &f = id(dy_frame)[1];
+      return (f[0] | f[1] << 8) * 0.1f;
+  - platform: template
+    name: Current
+    id: dy_current
+    unit_of_measurement: A
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[1] > ${stale_after_ms} || id(dy_seen)[1] == 0) return NAN;
+      auto &f = id(dy_frame)[1];
+      return ((int) (f[2] | f[3] << 8) - 30000) * 0.1f;
+  - platform: template
+    name: Power
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: ${update_interval}
+    lambda: return id(dy_voltage).state * id(dy_current).state;
+  - platform: template
+    name: BMS temperature
+    unit_of_measurement: °C
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[1] > ${stale_after_ms} || id(dy_seen)[1] == 0) return NAN;
+      auto &f = id(dy_frame)[1];
+      return ((int) (f[4] | f[5] << 8) - 1000) * 0.1f;
+  - platform: template
+    name: State of charge
+    unit_of_measurement: "%"
+    device_class: battery
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[1] > ${stale_after_ms} || id(dy_seen)[1] == 0) return NAN;
+      return id(dy_frame)[1][6];
+  - platform: template
+    name: State of health
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:battery-heart-variant
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[1] > ${stale_after_ms} || id(dy_seen)[1] == 0) return NAN;
+      return id(dy_frame)[1][7];
+
+  # ---- 0x4220: charge / discharge limits requested from the inverter
+  - platform: template
+    name: Charge voltage limit
+    unit_of_measurement: V
+    device_class: voltage
+    state_class: measurement
+    entity_category: diagnostic
+    accuracy_decimals: 1
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[2] > ${stale_after_ms} || id(dy_seen)[2] == 0) return NAN;
+      auto &f = id(dy_frame)[2];
+      return (f[0] | f[1] << 8) * 0.1f;
+  - platform: template
+    name: Discharge voltage limit
+    unit_of_measurement: V
+    device_class: voltage
+    state_class: measurement
+    entity_category: diagnostic
+    accuracy_decimals: 1
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[2] > ${stale_after_ms} || id(dy_seen)[2] == 0) return NAN;
+      auto &f = id(dy_frame)[2];
+      return (f[2] | f[3] << 8) * 0.1f;
+  - platform: template
+    name: Max charge current
+    unit_of_measurement: A
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[2] > ${stale_after_ms} || id(dy_seen)[2] == 0) return NAN;
+      auto &f = id(dy_frame)[2];
+      return ((int) (f[4] | f[5] << 8) - 30000) * 0.1f;
+  - platform: template
+    name: Max discharge current
+    unit_of_measurement: A
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[2] > ${stale_after_ms} || id(dy_seen)[2] == 0) return NAN;
+      auto &f = id(dy_frame)[2];
+      return (30000 - (int) (f[6] | f[7] << 8)) * 0.1f;
+
+  # ---- 0x4230: highest / lowest cell voltage
+  - platform: template
+    name: Cell voltage max
+    id: dy_cell_vmax
+    unit_of_measurement: V
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[3] > ${stale_after_ms} || id(dy_seen)[3] == 0) return NAN;
+      auto &f = id(dy_frame)[3];
+      return (f[0] | f[1] << 8) * 0.001f;
+  - platform: template
+    name: Cell voltage min
+    id: dy_cell_vmin
+    unit_of_measurement: V
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[3] > ${stale_after_ms} || id(dy_seen)[3] == 0) return NAN;
+      auto &f = id(dy_frame)[3];
+      return (f[2] | f[3] << 8) * 0.001f;
+  - platform: template
+    name: Cell voltage delta
+    unit_of_measurement: mV
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:battery-sync
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[3] > ${stale_after_ms} || id(dy_seen)[3] == 0) return NAN;
+      auto &f = id(dy_frame)[3];
+      return (int) (f[0] | f[1] << 8) - (int) (f[2] | f[3] << 8);
+
+  # ---- 0x4240: highest / lowest cell temperature
+  - platform: template
+    name: Cell temperature max
+    unit_of_measurement: °C
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[4] > ${stale_after_ms} || id(dy_seen)[4] == 0) return NAN;
+      auto &f = id(dy_frame)[4];
+      return ((int) (f[0] | f[1] << 8) - 1000) * 0.1f;
+  - platform: template
+    name: Cell temperature min
+    unit_of_measurement: °C
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[4] > ${stale_after_ms} || id(dy_seen)[4] == 0) return NAN;
+      auto &f = id(dy_frame)[4];
+      return ((int) (f[2] | f[3] << 8) - 1000) * 0.1f;
+
+  # ---- 0x4250: status, cycles, alarms
+  - platform: template
+    name: Cycle count
+    unit_of_measurement: cycles
+    state_class: total_increasing
+    accuracy_decimals: 0
+    icon: mdi:battery-sync-outline
+    update_interval: 60s
+    lambda: |-
+      if (millis() - id(dy_seen)[5] > ${stale_after_ms} || id(dy_seen)[5] == 0) return NAN;
+      auto &f = id(dy_frame)[5];
+      return f[1] | f[2] << 8;
+
+  # ---- link health
+  - platform: template
+    name: CAN frames per minute
+    unit_of_measurement: frames/min
+    state_class: measurement
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: |-
+      static uint32_t prev = 0;
+      uint32_t now = id(dy_frames_rx), d = now - prev;
+      prev = now;
+      return d;
+
+text_sensor:
+  - platform: template
+    name: Battery state
+    icon: mdi:battery-charging
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[5] > ${stale_after_ms} || id(dy_seen)[5] == 0) return {"unknown"};
+      switch (id(dy_frame)[5][0] & 0x07) {
+        case 0: return {"sleep"};
+        case 1: return {"charging"};
+        case 2: return {"discharging"};
+        case 3: return {"idle"};
+        default: return {"unknown"};
+      }
+  - platform: template
+    name: Alarm flags
+    icon: mdi:alert-outline
+    entity_category: diagnostic
+    update_interval: ${update_interval}
+    lambda: |-
+      if (millis() - id(dy_seen)[5] > ${stale_after_ms} || id(dy_seen)[5] == 0) return {"unknown"};
+      auto &f = id(dy_frame)[5];
+      char s[48];
+      snprintf(s, sizeof(s), "err=%02X alarm=%04X prot=%04X", f[3], f[4] | f[5] << 8, f[6] | f[7] << 8);
+      return {std::string(s)};
+  - platform: template
+    name: BMS manufacturer
+    icon: mdi:factory
+    entity_category: diagnostic
+    update_interval: 300s
+    lambda: |-
+      if (id(dy_seen)[15] == 0) return {"unknown"};
+      auto &f = id(dy_frame)[15];
+      std::string s;
+      for (auto c : f) if (c >= 0x20 && c < 0x7F) s += (char) c;
+      return {s};
+
+binary_sensor:
+  - platform: template
+    name: BMS online
+    device_class: connectivity
+    entity_category: diagnostic
+    lambda: return id(dy_seen)[1] != 0 && millis() - id(dy_seen)[1] < ${stale_after_ms};
+  - platform: template
+    name: BMS alarm
+    device_class: problem
+    lambda: |-
+      if (id(dy_seen)[5] == 0) return {};
+      auto &f = id(dy_frame)[5];
+      return f[3] != 0 || f[4] != 0 || f[5] != 0;
+  - platform: template
+    name: BMS protection
+    device_class: problem
+    lambda: |-
+      if (id(dy_seen)[5] == 0) return {};
+      auto &f = id(dy_frame)[5];
+      return f[6] != 0 || f[7] != 0;
+  - platform: template
+    name: Charge forbidden
+    device_class: problem
+    lambda: |-
+      if (id(dy_seen)[8] == 0) return {};
+      return id(dy_frame)[8][0] == 0xAA;
+  - platform: template
+    name: Discharge forbidden
+    device_class: problem
+    lambda: |-
+      if (id(dy_seen)[8] == 0) return {};
+      return id(dy_frame)[8][1] == 0xAA;
