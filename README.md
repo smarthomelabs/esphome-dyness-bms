@@ -7,7 +7,7 @@ The board listens on the BDU's spare *Inverter CAN/RS485* port and decodes the f
 already sends to your inverter. It runs in **listen-only mode**: it never transmits and never
 acknowledges a frame, so it cannot disturb the inverter ↔ battery link.
 
-> Status: early. Protocol decoded and cross-checked against inverter readings on one
+> Status: early (December 2026). Protocol decoded and cross-checked against inverter readings on one
 > STACK100 + Solis system. Reports from other setups are very welcome.
 
 ## What you get in Home Assistant
@@ -19,9 +19,15 @@ protection, charge-forbidden and discharge-forbidden flags · BMS online status.
 
 ## Battery dashboard on the device
 
-Optional: include [`packages/web_ui.yaml`](packages/web_ui.yaml) and open `http://<device-ip>/`
-for a live battery page served by the ESP32 itself (no Home Assistant needed). The stock ESPHome
-entity page stays at `/?raw`. Design notes: [`docs/web-dashboard.md`](docs/web-dashboard.md).
+Open `http://<device-ip>/` for a live battery page (no Home Assistant needed). The stock ESPHome
+entity page stays at `/?raw`.
+
+- [`packages/web_ui_cdn.yaml`](packages/web_ui_cdn.yaml) (used by the example): the browser loads
+  the page script from jsDelivr, so the phone/laptop needs internet.
+- [`packages/web_ui.yaml`](packages/web_ui.yaml): the script is compiled into the firmware and the
+  page works fully offline. Copy `web/dashboard.js` next to your config and point the
+  `dashboard_js` substitution at it.
+ Design notes: [`docs/web-dashboard.md`](docs/web-dashboard.md).
 The page lives in `web/dashboard.html`; run `tools/build_web.py` after editing it.
 
 <img src="docs/img/phone-1-charging.png" width="260"> <img src="docs/img/laptop-1-charging.png" width="520">

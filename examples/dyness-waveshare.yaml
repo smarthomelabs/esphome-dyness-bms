@@ -42,5 +42,7 @@ packages:
   dyness:
     url: https://github.com/smarthomelabs/esphome-dyness-bms
     ref: main
-    files: [packages/dyness_can.yaml]
+    files:
+      - packages/dyness_can.yaml
+      - packages/web_ui_cdn.yaml   # optional battery dashboard on http://<device-ip>/
     refresh: 1d

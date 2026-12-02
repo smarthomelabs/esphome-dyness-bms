@@ -1,0 +1,7 @@
+# Optional: battery dashboard on http://<device-ip>/ , script loaded by the browser from jsDelivr.
+# Use this one when you pull the packages straight from GitHub (no local files needed).
+# The browser opening the page needs internet; for a fully offline page use web_ui.yaml instead.
+web_server:
+  port: 80
+  version: 3
+  js_url: https://cdn.jsdelivr.net/gh/smarthomelabs/esphome-dyness-bms@main/web/dashboard.js
