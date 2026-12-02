@@ -28,7 +28,7 @@ async def main():
         c = aioesphomeapi.APIClient(sys.argv[3] if len(sys.argv) > 3 else "dyness-bms.local", 6053, None, noise_psk=key)
         try:
             await c.connect(login=True)
-            c.subscribe_logs(on_log, log_level=LogLevel.LOG_LEVEL_INFO)
+            c.subscribe_logs(on_log, log_level=LogLevel.LOG_LEVEL_DEBUG)
             global last_rx
             last_rx = time.time()
             while time.time() < end and time.time() - last_rx < 90:
