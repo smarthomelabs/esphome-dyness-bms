@@ -15,17 +15,24 @@ protocol that most HV inverters (Solis, Deye, Sofar, GoodWe, …) speak.
 | | 4–5 | max charge current | (raw − 30000) × 0.1 A | plausible (50 A) |
 | | 6–7 | max discharge current | (30000 − raw) × 0.1 A | plausible (50 A) |
 | 0x4230 | 0–1 / 2–3 | highest / lowest cell voltage | mV | ✅ |
+| | 4–5 / 6–7 | module (tower) number of max / min cell | uint16 | always 1 here (single tower) |
 | | 4–5 / 6–7 | position of max / min cell | | partly |
 | 0x4240 | 0–1 / 2–3 | highest / lowest cell temperature | (raw − 1000) × 0.1 °C | ✅ max vs cloud |
 | | 4–5 / 6–7 | position | | partly |
 | 0x4250 | 0 | status: bits 0–2 0 sleep · 1 charge · 2 discharge · 3 idle | | ✅ idle, charge and discharge seen; state byte agrees with current sign |
 | | 1–2 | cycle count | uint16 | plausible (174) |
 | | 3 / 4–5 / 6–7 | error / alarm / protection bitfields | | all 0 so far |
-| 0x4260 | 0–7 | cell voltage max / min + cell numbers (module view) | mV | under investigation |
-| 0x4270 | 0–7 | cell temperature max / min + numbers (module view) | | under investigation |
+| 0x4260 | 0–1 / 2–3 | highest / lowest cell voltage (identical to 0x4230 in every frame) | mV | ✅ 121/121 frames equal |
+| | 4–5 / 6–7 | cell number (1–16) of the highest / lowest cell | uint16 | ✅ seen 5,7,8,12–16 / 1,14,16 |
+| 0x4270 | 0–1 / 2–3 | highest / lowest cell temperature (identical to 0x4240) | (raw − 1000) × 0.1 °C | ✅ |
+| | 4–5 / 6–7 | temperature-sensor number of the max / min | uint16 | ✅ always 1 / 3 so far |
 | 0x4280 | 0 / 1 | charge / discharge forbidden (`0xAA` = forbidden) | | 0 so far |
 | 0x4290 | 0–7 | fault extension | | 0 so far |
 | 0x42E0 | 0–7 | ASCII, `00000000` here | | |
 | 0x42F0 | 0–7 | ASCII manufacturer `DynessHV` | | ✅ |
 | 0x4300 | | rare, all zero | | |
-| STD 0x7FF | | `1D 0F A0 00 00 xx 00 01`, from the inverter side? | | unknown |
+| STD 0x7FF | 0 | SOC % (tracks 0x4210 byte 6 exactly: 29 → 28 at the same moment) | % | ✅ |
+| | 1–2 | big-endian `0x0FA0` = 4000; `0x0F6E` = 3950 only while charging | ? | unknown |
+| | 5 | flag byte, toggles between `00`, `18`, `D0` (rarely `98`, `40`) independent of state | | unknown |
+| | 7 | always `01` | | |
+| | | ~1 Hz, 11-bit ID; sender (BDU or inverter) not identified since the tap is listen-only | | |
