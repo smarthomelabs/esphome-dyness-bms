@@ -29,6 +29,7 @@
       let v = d.value;
       if (typeof v === "number" && !isFinite(v)) v = null;
       if (d.state === "NA" || d.state === "unknown") v = null;
+      if (key === "bms_manufacturer" && typeof v === "string") v = v.replace(/\s*HV$/i, "");  // "DynessHV" -> "Dyness"
       window.dynessUpdate(key, v);
       last = Date.now(); conn("live");
     });

@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c1013">
+<title>Dyness Battery</title>
+<style>
+:root{
+--bg:#0c1013;--card:#141a1f;--line:#26303a;--tx:#eef3f6;--mu:#9fadb8;--track:#232c35;
+--chg:#4db8ff;--dis:#ff9d42;--ok:#46d18c;--watch:#f2cc3a;--bad:#ff6b6b;
+--okbg:rgba(70,209,140,.10);--watchbg:rgba(242,204,58,.12);--badbg:rgba(255,107,107,.14);
+--acc:var(--mu);color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}
+body[data-dir=chg]{--acc:var(--chg)}
+body[data-dir=dis]{--acc:var(--dis)}
+.wrap{max-width:1080px;margin:0 auto;padding:12px 16px 32px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px 16px}
+.brand{display:flex;gap:10px;align-items:center}
+.brand svg{width:28px;height:28px;color:var(--mu)}
+h1{font-size:17px;margin:0;font-weight:650}
+.brand p{margin:0;color:var(--mu);font-size:13px}
+.link{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:6px 12px;border:1px solid var(--line);border-radius:99px}
+.link i{width:8px;height:8px;border-radius:50%;background:var(--bad)}
+[data-link=live] .link i{background:var(--ok)}
+[data-link=stale] .link i{background:var(--watch)}
+.grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;transition:opacity .3s}
+[data-link=stale] .card{opacity:.8}
+[data-link=offline] .card{opacity:.6}
+h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:0 0 16px;font-weight:600}
+b{font-weight:600}
+
+/* hero */
+.hero{display:flex;flex-direction:column;align-items:center;gap:20px;padding:28px 20px}
+.ring{position:relative;width:min(62vw,216px);aspect-ratio:1;flex:none}
+.ring svg{width:100%;height:100%;display:block}
+.rt,.rv{fill:none;stroke-width:12}
+.rt{stroke:var(--track)}
+.rv{stroke:var(--acc);stroke-linecap:round;stroke-dasharray:540.4;stroke-dashoffset:540.4;transition:stroke-dashoffset .8s ease,stroke .4s}
+.ringc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.soc b{font-size:64px;font-weight:650;letter-spacing:-.03em;line-height:1}
+.soc span{font-size:22px;color:var(--mu);margin-left:2px}
+.cap{color:var(--mu);font-size:13px;margin-top:6px}
+.hinfo{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.state{display:inline-flex;align-items:center;gap:6px;color:var(--acc);font-weight:650;font-size:14px;letter-spacing:.07em;text-transform:uppercase;transition:color .4s}
+.state svg{width:18px;height:18px}
+.state .a{transition:transform .4s;transform-origin:12px 12px}
+[data-dir=dis] .state .a{transform:rotate(180deg)}
+[data-dir=idle] .state .a,.state .d{display:none}
+[data-dir=idle] .state .d{display:inline}
+.pw b{font-size:46px;font-weight:650;letter-spacing:-.02em;line-height:1.1}
+.pw span{font-size:19px;color:var(--mu);margin-left:5px}
+.eta{font-size:14px;color:var(--mu)}
+.eta b{color:var(--tx);margin-left:4px}
+
+/* health */
+.health{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--mu)}
+.health svg{flex:none;width:22px;height:22px;margin-top:1px}
+.health b{display:block;font-size:15px}
+.health span{font-size:13px;color:var(--mu)}
+.health .iw,.health[data-lvl=warn] .io,.health[data-lvl=bad] .io{display:none}
+.health[data-lvl=warn] .iw,.health[data-lvl=bad] .iw{display:block}
+.health[data-lvl=ok]{background:var(--okbg);border-color:transparent;color:var(--ok)}
+.health[data-lvl=warn]{background:var(--watchbg);border-color:var(--watch);color:var(--watch)}
+.health[data-lvl=bad]{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+.health[data-lvl=warn] b,.health[data-lvl=bad] b{font-size:18px}
+.health[data-lvl=warn] span,.health[data-lvl=bad] span{color:var(--tx);font-size:14px}
+code{display:block;margin-top:6px;color:var(--tx);font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+.stats.t3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.k{display:block;font-size:12px;color:var(--mu);margin-bottom:2px}
+.v{white-space:nowrap}
+.v b{font-size:22px}
+.v i{font-style:normal;color:var(--mu);font-size:14px;margin-left:3px}
+
+/* cells */
+.balh{display:flex;align-items:center;justify-content:space-between}
+.dv b{font-size:42px;font-weight:650;letter-spacing:-.02em;line-height:1}
+.dv i{font-style:normal;font-size:18px;color:var(--mu);margin-left:4px}
+.tag{font-size:13px;font-weight:650;padding:4px 12px;border-radius:99px;border:1px solid currentColor;color:var(--mu)}
+[data-bal=good] .tag{color:var(--ok)}
+[data-bal=watch] .tag{color:var(--watch)}
+[data-bal=bad] .tag{color:var(--bad)}
+.bar{position:relative;display:flex;gap:3px;height:10px;margin:18px 0 6px}
+.bar i{border-radius:5px;background:var(--track);transition:background .4s}
+.z1{flex:2}.z2{flex:3}.z3{flex:5}
+[data-bal=good] .z1{background:var(--ok)}
+[data-bal=watch] .z2{background:var(--watch)}
+[data-bal=bad] .z3{background:var(--bad)}
+.bar em{position:absolute;top:-5px;left:0;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:var(--tx);box-shadow:0 0 0 3px var(--card);transition:left .6s ease}
+[data-bal=na] .bar em{display:none}
+.scale{position:relative;height:16px;font-size:11px;color:var(--mu);margin-bottom:18px}
+.scale span{position:absolute;transform:translateX(-50%)}
+.scale span:first-child{transform:none}
+.scale span:last-child{right:0;transform:none}
+.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
+
+/* history */
+.ch{display:block;width:100%}
+.ch.p{height:96px}
+.ch.s{height:44px}
+.ch path,.ch line{vector-effect:non-scaling-stroke}
+.zero{stroke:var(--line);stroke-width:1}
+.aup{fill:var(--chg);stroke:var(--chg)}
+.adn{fill:var(--dis);stroke:var(--dis)}
+.aup,.adn{fill-opacity:.28;stroke-width:1.5}
+.sl{fill:none;stroke:var(--tx);stroke-width:1.5}
+.cl{display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin:10px 0 4px}
+.cl:first-of-type{margin-top:0}
+.cl b{color:var(--tx)}
+h2 small{font-size:12px;letter-spacing:0;text-transform:none;font-weight:400;float:right}
+
+/* limits */
+details.card{padding:0}
+summary{display:flex;justify-content:space-between;align-items:center;padding:20px;cursor:pointer;list-style:none;border-radius:16px}
+summary::-webkit-details-marker{display:none}
+summary h2{margin:0}
+summary svg{width:18px;height:18px;color:var(--mu);transition:transform .2s}
+details[open] summary svg{transform:rotate(180deg)}
+details .stats{padding:0 20px 20px}
+:focus-visible{outline:2px solid var(--chg);outline-offset:2px}
+
+footer{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mu);font-size:13px;padding:20px 4px 0}
+footer a{color:var(--tx);margin-left:auto;padding:4px 0}
+.mock{position:sticky;bottom:12px;margin:20px auto 0;width:max-content;max-width:100%;display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;font-size:13px;background:var(--card);border:1px dashed var(--mu);border-radius:99px}
+.mock[hidden]{display:none}
+.mock button{min-height:44px;padding:0 16px;border-radius:99px;border:0;background:var(--tx);color:var(--bg);font:inherit;font-weight:650;cursor:pointer}
+
+@media (min-width:560px){
+.hero{flex-direction:row;justify-content:center;gap:44px}
+.hinfo{align-items:flex-start;text-align:left}
+}
+@media (min-width:900px){
+.wrap{padding:20px 24px 40px}
+.grid{gap:16px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"health health" "hero cells" "hist pack" "hist limits";align-items:start}
+.health{grid-area:health}.hero{grid-area:hero;align-self:stretch}.cells{grid-area:cells}.pack{grid-area:pack}.limits{grid-area:limits}.hist{grid-area:hist}
+.card{padding:24px}
+.ch.p{height:130px}.ch.s{height:60px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-dir="idle" data-link="offline">
+<div class="wrap">
+<header class="top">
+<div class="brand">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="5" width="12" height="16" rx="2.5"/><path d="M10 2.5h4M12.8 9.5l-2.6 4h3.6l-2.6 4"/></svg>
+<div><h1>Battery</h1><p id="mfr">Dyness HV</p></div>
+</div>
+<div class="link"><i></i><span id="link">Offline</span></div>
+</header>
+
+<main class="grid">
+<section class="card hero" aria-label="State of charge and power">
+<div class="ring">
+<svg viewBox="0 0 200 200" aria-hidden="true"><circle class="rt" cx="100" cy="100" r="86"/><circle class="rv" id="ring" cx="100" cy="100" r="86" transform="rotate(-90 100 100)"/></svg>
+<div class="ringc"><div class="soc"><b id="soc">&mdash;</b><span>%</span></div><div class="cap"><span id="stored">&mdash;</span> kWh stored</div></div>
+</div>
+<div class="hinfo">
+<div class="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="a" d="M12 5v14M6 13l6 6 6-6"/><path class="d" d="M6 12h12"/></svg><span id="state">Unknown</span></div>
+<div class="pw"><b id="power">&mdash;</b><span>kW</span></div>
+<div class="eta"><span id="etaL">Time remaining</span><b id="eta">&mdash;</b></div>
+</div>
+</section>
+
+<section class="health" id="health" data-lvl="none" role="status" aria-live="polite">
+<svg class="io" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.8"/></svg>
+<svg class="iw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5L2.5 20h19L12 3.5zM12 10v4.5M12 17.2v.3"/></svg>
+<div><b id="hT">Waiting for data</b><span id="hS">No BMS status received yet</span><code id="flags" hidden></code></div>
+</section>
+
+<section class="card cells" id="cells" data-bal="na">
+<h2>Cells</h2>
+<div class="balh"><div class="dv"><b id="delta">&mdash;</b><i>mV spread</i></div><span class="tag" id="balTag">&mdash;</span></div>
+<div class="bar" aria-hidden="true"><i class="z1"></i><i class="z2"></i><i class="z3"></i><em id="mark"></em></div>
+<div class="scale" aria-hidden="true"><span>0</span><span style="left:20%">20</span><span style="left:50%">50</span><span>100+</span></div>
+<div class="stats">
+<div><span class="k">Highest cell</span><span class="v"><b id="cell_voltage_max">&mdash;</b><i>V</i></span></div>
+<div><span class="k">Lowest cell</span><span class="v"><b id="cell_voltage_min">&mdash;</b><i>V</i></span></div>
+</div>
+<hr class="sep">
+<div class="stats t3">
+<div><span class="k">Cell temp max</span><span class="v"><b id="cell_temperature_max">&mdash;</b><i>&deg;C</i></span></div>
+<div><span class="k">Cell temp min</span><span class="v"><b id="cell_temperature_min">&mdash;</b><i>&deg;C</i></span></div>
+<div><span class="k">BMS temp</span><span class="v"><b id="bms_temperature">&mdash;</b><i>&deg;C</i></span></div>
+</div>
+</section>
+
+<section class="card pack">
+<h2>Pack</h2>
+<div class="stats">
+<div><span class="k">Voltage</span><span class="v"><b id="voltage">&mdash;</b><i>V</i></span></div>
+<div><span class="k">Current</span><span class="v"><b id="current">&mdash;</b><i>A</i></span></div>
+<div><span class="k">State of health</span><span class="v"><b id="soh">&mdash;</b><i>%</i></span></div>
+<div><span class="k">Cycles</span><span class="v"><b id="cycle_count">&mdash;</b></span></div>
+</div>
+</section>
+
+<details class="card limits" id="limits">
+<summary><h2>Limits</h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+<div class="stats">
+<div><span class="k">Charge voltage</span><span class="v"><b id="charge_voltage_limit">&mdash;</b><i>V</i></span></div>
+<div><span class="k">Discharge voltage</span><span class="v"><b id="discharge_voltage_limit">&mdash;</b><i>V</i></span></div>
+<div><span class="k">Max charge</span><span class="v"><b id="max_charge_current">&mdash;</b><i>A</i></span></div>
+<div><span class="k">Max discharge</span><span class="v"><b id="max_discharge_current">&mdash;</b><i>A</i></span></div>
+</div>
+</details>
+
+<section class="card hist">
+<h2>History <small id="hSpan">since page opened</small></h2>
+<div class="cl"><span>Power</span><span id="pInfo">collecting&hellip;</span></div>
+<svg class="ch p" viewBox="0 0 600 90" preserveAspectRatio="none" role="img" aria-label="Power history; charging above the line, discharging below">
+<defs><clipPath id="cu"><rect width="600" height="45"/></clipPath><clipPath id="cd"><rect y="45" width="600" height="45"/></clipPath></defs>
+<path class="aup" id="pUp" clip-path="url(#cu)"/><path class="adn" id="pDn" clip-path="url(#cd)"/>
+<line class="zero" x1="0" x2="600" y1="45" y2="45"/>
+</svg>
+<div class="cl"><span>State of charge</span><span id="sInfo">&mdash;</span></div>
+<svg class="ch s" viewBox="0 0 600 48" preserveAspectRatio="none" role="img" aria-label="State of charge history, 0 to 100 percent">
+<line class="zero" x1="0" x2="600" y1="47" y2="47"/><path class="sl" id="pSoc"/>
+</svg>
+</section>
+</main>
+
+<footer>
+<span id="mfr2">&mdash;</span>
+<span id="age">Offline</span>
+<span><span id="frames_per_minute">&mdash;</span> frames/min</span>
+<a href="/?raw">All entities</a>
+</footer>
+<div class="mock" id="mock" hidden><span>Demo data &middot; <b id="mockS"></b></span><button type="button" id="mockB" title="Shortcut: M">Next state</button></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+/* ---- configuration ---- */
+var CAPACITY_KWH=27.7; /* nominal pack capacity, used for kWh stored and time estimates */
+var IDLE_W=50;         /* |power| below this counts as idle */
+var HIST_MAX=720,HIST_MS=10000; /* 2 h at one point per 10 s */
+
+var BOOL=['bms_online','bms_alarm','bms_protection','charge_forbidden','discharge_forbidden'];
+var STR=['battery_state','alarm_flags','bms_manufacturer'];
+/* plain "value into element with the same id" fields: key -> decimals */
+var PLAIN={voltage:1,current:1,soh:0,cycle_count:0,bms_temperature:1,cell_voltage_max:3,cell_voltage_min:3,
+cell_temperature_max:1,cell_temperature_min:1,charge_voltage_limit:1,discharge_voltage_limit:1,
+max_charge_current:1,max_discharge_current:1,frames_per_minute:0};
+var DASH='—',MINUS='−',RING=540.4;
+var S={},link='offline',last=0,hist=[],queued=false,body=document.body;
+
+function $(id){return document.getElementById(id)}
+function txt(id,v){var e=$(id);if(e&&e.textContent!==v)e.textContent=v}
+function ok(v){return typeof v==='number'&&isFinite(v)}
+function fmt(v,d){return ok(v)?v.toFixed(d).replace('-',MINUS):DASH}
+function norm(k,v){
+  if(BOOL.indexOf(k)>=0){
+    if(v===true||v===false)return v;
+    if(v==null)return null;
+    v=String(v).toLowerCase();
+    return v==='on'||v==='true'||v==='1'?true:v==='off'||v==='false'||v==='0'?false:null;
+  }
+  if(v==null||v==='')return null;
+  if(STR.indexOf(k)>=0)return String(v);
+  v=typeof v==='number'?v:parseFloat(v);
+  return isFinite(v)?v:null;
+}
+function dur(h){
+  if(!ok(h)||h<0)return DASH;
+  if(h>72)return '> 72 h';
+  var m=Math.round(h*60);
+  return '~ '+(m<60?m+' min':Math.floor(m/60)+' h '+('0'+m%60).slice(-2)+' min');
+}
+
+function render(){
+  queued=false;
+  var k,p=S.power,soc=S.soc,st=S.battery_state||'unknown';
+  for(k in PLAIN)txt(k,fmt(S[k],PLAIN[k]));
+
+  /* hero */
+  if(!ok(p)&&ok(S.voltage)&&ok(S.current))p=S.voltage*S.current;
+  var dir=ok(p)?(p>=IDLE_W?'chg':p<=-IDLE_W?'dis':'idle'):st==='charging'?'chg':st==='discharging'?'dis':'idle';
+  body.setAttribute('data-dir',dir);
+  txt('soc',ok(soc)?String(Math.round(soc)):DASH);
+  $('ring').style.strokeDashoffset=ok(soc)?RING*(1-Math.max(0,Math.min(100,soc))/100):RING;
+  txt('power',ok(p)?(Math.abs(p)<5?'':p>0?'+':MINUS)+(Math.abs(p)/1000).toFixed(2):DASH);
+  txt('state',st==='unknown'?(ok(p)?{chg:'Charging',dis:'Discharging',idle:'Idle'}[dir]:'Unknown'):st.charAt(0).toUpperCase()+st.slice(1));
+  var usable=CAPACITY_KWH*(ok(S.soh)?Math.min(S.soh,100)/100:1),stored=ok(soc)?usable*soc/100:NaN;
+  txt('stored',fmt(stored,1));
+  if(dir==='chg'&&ok(stored)){txt('etaL','Full in');txt('eta',dur((usable-stored)/(p/1000)))}
+  else if(dir==='dis'&&ok(stored)){txt('etaL','Empty in');txt('eta',dur(stored/(-p/1000)))}
+  else{txt('etaL','Time remaining');txt('eta',DASH)}
+
+  /* health */
+  var bad=[],warn=[];
+  if(S.bms_online===false)bad.push('BMS offline');
+  if(S.bms_protection===true)bad.push('Protection active');
+  if(S.bms_alarm===true)bad.push('BMS alarm');
+  if(S.charge_forbidden===true)warn.push('Charging forbidden');
+  if(S.discharge_forbidden===true)warn.push('Discharging forbidden');
+  var all=bad.concat(warn),lvl=bad.length?'bad':warn.length?'warn':S.bms_online===true?'ok':'none',fl=$('flags');
+  $('health').setAttribute('data-lvl',lvl);
+  if(all.length){
+    txt('hT',all.length===1?all[0]:all.length+' issues need attention');
+    txt('hS',all.length===1?'Reported by the battery management system':all.join(' · '));
+  }else if(lvl==='ok'){txt('hT','All systems normal');txt('hS','BMS online · no alarms or protections')}
+  else{txt('hT','Waiting for data');txt('hS','No BMS status received yet')}
+  fl.hidden=!(all.length&&S.alarm_flags);
+  txt('flags',S.alarm_flags||'');
+
+  /* cells */
+  var d=S.cell_voltage_delta;
+  if(!ok(d)&&ok(S.cell_voltage_max)&&ok(S.cell_voltage_min))d=(S.cell_voltage_max-S.cell_voltage_min)*1000;
+  var bal=!ok(d)?'na':d<20?'good':d<=50?'watch':'bad';
+  $('cells').setAttribute('data-bal',bal);
+  txt('delta',fmt(d,0));
+  txt('balTag',{na:DASH,good:'Good',watch:'Watch',bad:'Attention'}[bal]);
+  if(ok(d))$('mark').style.left=Math.max(0,Math.min(100,d))+'%';
+
+  /* footer */
+  txt('mfr',S.bms_manufacturer?S.bms_manufacturer+' HV battery':'Dyness HV');
+  txt('mfr2',S.bms_manufacturer||DASH);
+}
+
+function draw(){
+  var n=hist.length,i,x,h,m=0.5,lo=1e9,hi=-1e9,a='M0 45',s='',s0,s1;
+  if(n<2){txt('pInfo','collecting…');return}
+  for(i=0;i<n;i++){h=hist[i].p;if(ok(h)){h/=1000;if(Math.abs(h)>m)m=Math.abs(h);if(h<lo)lo=h;if(h>hi)hi=h}}
+  for(i=0;i<n;i++){
+    h=hist[i];x=(i/(n-1)*600).toFixed(1);
+    a+='L'+x+' '+(45-(ok(h.p)?h.p/1000/m:0)*41).toFixed(1);
+    if(ok(h.s)){s+=(s?'L':'M')+x+' '+(46-Math.max(0,Math.min(100,h.s))*.44).toFixed(1);if(s0==null)s0=h.s;s1=h.s}
+  }
+  a+='L600 45Z';
+  $('pUp').setAttribute('d',a);$('pDn').setAttribute('d',a);$('pSoc').setAttribute('d',s);
+  var min=Math.round((n-1)*HIST_MS/60000);
+  txt('hSpan','last '+(min<1?'minute':min<60?min+' min':Math.floor(min/60)+' h '+min%60+' min'));
+  txt('pInfo',hi>=lo?'range '+fmt(lo,2)+' to '+(hi>0?'+':'')+fmt(hi,2)+' kW':DASH);
+  txt('sInfo',s0==null?DASH:Math.round(s0)+' → '+Math.round(s1)+' %');
+}
+function sample(){
+  var p=S.power;
+  if(!ok(p)&&ok(S.voltage)&&ok(S.current))p=S.voltage*S.current;
+  if(!ok(p)&&!ok(S.soc))return;
+  hist.push({p:p,s:S.soc});
+  if(hist.length>HIST_MAX)hist.shift();
+  draw();
+}
+function tick(){
+  var a=last?Math.max(0,Math.round((Date.now()-last)/1000)):null,
+      ago=a==null?'no data yet':'last update '+(a<120?a+' s':Math.round(a/60)+' min')+' ago';
+  txt('link',{live:'Live',stale:'Stale',offline:'Offline'}[link]);
+  txt('age',link==='live'&&a!=null&&a<3?'Live':(link==='live'?'Live':link==='stale'?'Stale':'Offline')+' · '+ago);
+}
+
+/* ---- public interface ---- */
+window.dynessUpdate=function(key,value){
+  S[key]=norm(key,value);last=Date.now();
+  if(!queued){queued=true;(window.requestAnimationFrame||setTimeout)(render)}
+};
+window.dynessConnection=function(state){
+  link=state==='live'||state==='stale'?state:'offline';
+  body.setAttribute('data-link',link);tick();
+};
+
+setInterval(tick,1000);setInterval(sample,HIST_MS);
+if(window.matchMedia&&matchMedia('(min-width:900px)').matches)$('limits').open=true;
+render();tick();
+
+/* ---- mock mode: file:// or ?mock ---- */
+if(location.protocol==='file:'||/[?&]mock\b/.test(location.search))(function(){
+  var modes=['charging','discharging','idle','alarm','link lost','BMS offline'],mi=0,t=0,soc=62,U=window.dynessUpdate;
+  function amps(m,n){return m==='charging'?8.2+Math.sin(n/7)*1.4:m==='discharging'?-11.5+Math.sin(n/5)*2.5:m==='alarm'?-14+Math.sin(n/4):0.02*Math.sin(n)}
+  function step(){
+    var m=modes[mi],k,i,v,p,d,avg;t++;
+    if(m==='link lost')return;
+    if(m==='BMS offline'){
+      for(k in PLAIN)if(k!=='frames_per_minute')U(k,NaN);
+      U('power',NaN);U('soc',null);U('cell_voltage_delta',NaN);U('battery_state','unknown');U('bms_online',false);
+      U('bms_alarm',false);U('bms_protection',false);U('charge_forbidden',false);U('discharge_forbidden',false);
+      U('alarm_flags','err=01 alarm=0000 prot=0000');U('frames_per_minute',0);return;
+    }
+    i=amps(m,t);v=300+soc*.32+i*.25+Math.sin(t/3)*.3;p=v*i;
+    soc=Math.max(5,Math.min(100,soc+p/27700/3600*100*40)); /* 40x faster than real time */
+    d=m==='alarm'?64+Math.sin(t/3)*3:m==='discharging'?27+Math.sin(t/6)*4:11+Math.sin(t/6)*3;avg=3.18+soc*.0026;
+    U('voltage',v);U('current',i);U('power',p);U('soc',soc);U('soh',98);U('cycle_count',214);
+    U('cell_voltage_max',avg+d/2000);U('cell_voltage_min',avg-d/2000);U('cell_voltage_delta',d);
+    U('cell_temperature_max',24.6+Math.sin(t/40));U('cell_temperature_min',22.9+Math.sin(t/40));U('bms_temperature',27.3+Math.sin(t/30));
+    U('charge_voltage_limit',350.4);U('discharge_voltage_limit',268.8);
+    U('max_charge_current',m==='alarm'?0:37);U('max_discharge_current',37);
+    U('battery_state',m==='alarm'?'discharging':m);U('bms_online',true);U('bms_alarm',m==='alarm');U('bms_protection',false);
+    U('charge_forbidden',m==='alarm');U('discharge_forbidden',false);
+    U('alarm_flags',m==='alarm'?'err=00 alarm=0004 prot=0000':'err=00 alarm=0000 prot=0000');
+    U('bms_manufacturer','DYNESS');U('frames_per_minute',58+Math.round(Math.random()*3));
+  }
+  function next(){
+    mi=(mi+1)%modes.length;txt('mockS',modes[mi]);
+    window.dynessConnection(modes[mi]==='link lost'?'stale':'live');
+    if(modes[mi]==='link lost')setTimeout(function(){if(modes[mi]==='link lost')window.dynessConnection('offline')},6000);
+    step();
+  }
+  /* prefill 20 min of history so the charts can be reviewed immediately */
+  for(var n=-120;n<0;n++){var c=n<-70?amps('discharging',n):n<-55?0:amps('charging',n);soc+=c*.012;hist.push({p:c*318,s:soc})}
+  $('mock').hidden=false;txt('mockS',modes[0]);
+  $('mockB').onclick=next;
+  document.addEventListener('keydown',function(e){if((e.key==='m'||e.key==='M')&&!e.ctrlKey&&!e.metaKey&&!e.altKey)next()});
+  window.dynessConnection('live');step();draw();setInterval(step,1000);
+})();
+})();
+</script>
+</body>
+</html>

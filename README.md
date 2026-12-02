@@ -17,6 +17,15 @@ Voltage, current, power, SOC, SOH, BMS temperature · highest/lowest cell voltag
 limits · battery state (charging / discharging / idle / sleep) · cycle count · alarm,
 protection, charge-forbidden and discharge-forbidden flags · BMS online status.
 
+## Battery dashboard on the device
+
+Optional: include [`packages/web_ui.yaml`](packages/web_ui.yaml) and open `http://<device-ip>/`
+for a live battery page served by the ESP32 itself (no Home Assistant needed). The stock ESPHome
+entity page stays at `/?raw`. Design notes: [`docs/web-dashboard.md`](docs/web-dashboard.md).
+The page lives in `web/dashboard.html`; run `tools/build_web.py` after editing it.
+
+<img src="docs/img/phone-1-charging.png" width="260"> <img src="docs/img/laptop-1-charging.png" width="520">
+
 ## Hardware
 
 - **Waveshare ESP32-S3-RS485-CAN** (isolated CAN + RS485, DIN rail, 7–36 V or USB-C).

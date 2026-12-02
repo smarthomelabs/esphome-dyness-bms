@@ -1,0 +1,10 @@
+# Optional: battery dashboard on http://<device-ip>/  (stock ESPHome page stays at /?raw)
+# web/dashboard.js must be reachable from your ESPHome config folder; set dashboard_js accordingly.
+substitutions:
+  dashboard_js: esphome-dyness-bms/web/dashboard.js
+
+web_server:
+  port: 80
+  version: 3
+  js_url: ""
+  js_include: ${dashboard_js}
