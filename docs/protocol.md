@@ -26,7 +26,7 @@ protocol that most HV inverters (Solis, Deye, Sofar, GoodWe, …) speak.
 | | 4–5 / 6–7 | cell number (1–16) of the highest / lowest cell | uint16 | ✅ seen 5,7,8,12–16 / 1,14,16 |
 | 0x4270 | 0–1 / 2–3 | highest / lowest cell temperature (identical to 0x4240; sent only ~once a minute) | (raw − 1000) × 0.1 °C | ✅ |
 | | 4–5 / 6–7 | temperature-sensor number of the max / min | uint16 | ✅ always 1 / 3 so far |
-| 0x4280 | 0 / 1 | charge / discharge forbidden (`0xAA` = forbidden) | | 0 so far |
+| 0x4280 | 0 / 1 | charge / discharge forbidden (`0xAA` = forbidden) | | ✅ byte 0 = `AA` seen 2026-12-03 at SOC 100 % (pack full, idle); 0 otherwise |
 | 0x4290 | 0–7 | fault extension | | 0 so far |
 | 0x42E0 | 0–7 | ASCII, `00000000` here | | |
 | 0x42F0 | 0–7 | ASCII manufacturer `DynessHV` | | ✅ |
