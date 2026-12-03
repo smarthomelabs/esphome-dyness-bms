@@ -302,14 +302,19 @@ function render(){
   if(S.bms_online===false)bad.push('BMS offline');
   if(S.bms_protection===true)bad.push('Protection active');
   if(S.bms_alarm===true)bad.push('BMS alarm');
-  if(S.charge_forbidden===true)warn.push('Charging forbidden');
-  if(S.discharge_forbidden===true)warn.push('Discharging forbidden');
+  /* a full pack refuses charge and an empty pack refuses discharge: that is normal, not a warning
+     (same thresholds as the Home Assistant alert: SOC >= 95 % / <= 10 %) */
+  var full=S.charge_forbidden===true&&ok(soc)&&soc>=95,empty=S.discharge_forbidden===true&&ok(soc)&&soc<=10;
+  if(S.charge_forbidden===true&&!full)warn.push('Charging forbidden');
+  if(S.discharge_forbidden===true&&!empty)warn.push('Discharging forbidden');
   var all=bad.concat(warn),lvl=bad.length?'bad':warn.length?'warn':S.bms_online===true?'ok':'none',fl=$('flags');
   $('health').setAttribute('data-lvl',lvl);
   if(all.length){
     txt('hT',all.length===1?all[0]:all.length+' issues need attention');
     txt('hS',all.length===1?'Reported by the battery management system':all.join(' · '));
-  }else if(lvl==='ok'){txt('hT','All systems normal');txt('hS','BMS online · no alarms or protections')}
+  }else if(lvl==='ok'&&full){txt('hT','Fully charged');txt('hS','BMS has paused charging, as it does at 100 % · no alarms')}
+  else if(lvl==='ok'&&empty){txt('hT','Battery empty');txt('hS','BMS has paused discharging to protect the cells · no alarms')}
+  else if(lvl==='ok'){txt('hT','All systems normal');txt('hS','BMS online · no alarms or protections')}
   else{txt('hT','Waiting for data');txt('hS','No BMS status received yet')}
   fl.hidden=!(all.length&&S.alarm_flags);
   txt('flags',S.alarm_flags||'');
@@ -323,8 +328,8 @@ function render(){
   txt('balTag',{na:DASH,good:'Good',watch:'Watch',bad:'Attention'}[bal]);
   if(ok(d))$('mark').style.left=Math.max(0,Math.min(100,d))+'%';
   /* which cell (1–16 within its module) / which temperature sensor holds the extreme */
-  ['cell_voltage_max','cell_voltage_min'].forEach(function(k){var n=S[k+'_no'];txt(k+'_no',ok(n)?' · cell '+Math.round(n):'')});
-  ['cell_temperature_max','cell_temperature_min'].forEach(function(k){var n=S[k+'_no'];txt(k+'_no',ok(n)?' · sensor '+Math.round(n):'')});
+  ['cell_voltage_max','cell_voltage_min'].forEach(function(k){var n=S[k+'_no'];txt(k+'_no',ok(n)?' · #'+Math.round(n):'')});
+  ['cell_temperature_max','cell_temperature_min'].forEach(function(k){var n=S[k+'_no'];txt(k+'_no',ok(n)?' · #'+Math.round(n):'')});
 
   /* footer */
   txt('mfr',S.bms_manufacturer?S.bms_manufacturer+' HV battery':'Dyness HV');
