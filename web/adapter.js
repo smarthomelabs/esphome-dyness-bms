@@ -7,6 +7,8 @@
     "sensor/BMS temperature": "bms_temperature",
     "sensor/Cell voltage max": "cell_voltage_max", "sensor/Cell voltage min": "cell_voltage_min",
     "sensor/Cell voltage delta": "cell_voltage_delta",
+    "sensor/Cell voltage max cell no": "cell_voltage_max_no", "sensor/Cell voltage min cell no": "cell_voltage_min_no",
+    "sensor/Cell temperature max sensor no": "cell_temperature_max_no", "sensor/Cell temperature min sensor no": "cell_temperature_min_no",
     "sensor/Cell temperature max": "cell_temperature_max", "sensor/Cell temperature min": "cell_temperature_min",
     "sensor/Charge voltage limit": "charge_voltage_limit", "sensor/Discharge voltage limit": "discharge_voltage_limit",
     "sensor/Max charge current": "max_charge_current", "sensor/Max discharge current": "max_discharge_current",

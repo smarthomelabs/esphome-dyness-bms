@@ -81,6 +81,7 @@ code{display:block;margin-top:6px;color:var(--tx);font:12px ui-monospace,SFMono-
 .v i{font-style:normal;color:var(--mu);font-size:14px;margin-left:3px}
 
 /* cells */
+.no{opacity:.7;font-weight:400}
 .balh{display:flex;align-items:center;justify-content:space-between}
 .dv b{font-size:42px;font-weight:650;letter-spacing:-.02em;line-height:1}
 .dv i{font-style:normal;font-size:18px;color:var(--mu);margin-left:4px}
@@ -182,13 +183,13 @@ footer a{color:var(--tx);margin-left:auto;padding:4px 0}
 <div class="bar" aria-hidden="true"><i class="z1"></i><i class="z2"></i><i class="z3"></i><em id="mark"></em></div>
 <div class="scale" aria-hidden="true"><span>0</span><span style="left:20%">20</span><span style="left:50%">50</span><span>100+</span></div>
 <div class="stats">
-<div><span class="k">Highest cell</span><span class="v"><b id="cell_voltage_max">&mdash;</b><i>V</i></span></div>
-<div><span class="k">Lowest cell</span><span class="v"><b id="cell_voltage_min">&mdash;</b><i>V</i></span></div>
+<div><span class="k">Highest cell<span class="no" id="cell_voltage_max_no"></span></span><span class="v"><b id="cell_voltage_max">&mdash;</b><i>V</i></span></div>
+<div><span class="k">Lowest cell<span class="no" id="cell_voltage_min_no"></span></span><span class="v"><b id="cell_voltage_min">&mdash;</b><i>V</i></span></div>
 </div>
 <hr class="sep">
 <div class="stats t3">
-<div><span class="k">Cell temp max</span><span class="v"><b id="cell_temperature_max">&mdash;</b><i>&deg;C</i></span></div>
-<div><span class="k">Cell temp min</span><span class="v"><b id="cell_temperature_min">&mdash;</b><i>&deg;C</i></span></div>
+<div><span class="k">Cell temp max<span class="no" id="cell_temperature_max_no"></span></span><span class="v"><b id="cell_temperature_max">&mdash;</b><i>&deg;C</i></span></div>
+<div><span class="k">Cell temp min<span class="no" id="cell_temperature_min_no"></span></span><span class="v"><b id="cell_temperature_min">&mdash;</b><i>&deg;C</i></span></div>
 <div><span class="k">BMS temp</span><span class="v"><b id="bms_temperature">&mdash;</b><i>&deg;C</i></span></div>
 </div>
 </section>
@@ -321,6 +322,9 @@ function render(){
   txt('delta',fmt(d,0));
   txt('balTag',{na:DASH,good:'Good',watch:'Watch',bad:'Attention'}[bal]);
   if(ok(d))$('mark').style.left=Math.max(0,Math.min(100,d))+'%';
+  /* which cell (1–16 within its module) / which temperature sensor holds the extreme */
+  ['cell_voltage_max','cell_voltage_min'].forEach(function(k){var n=S[k+'_no'];txt(k+'_no',ok(n)?' · cell '+Math.round(n):'')});
+  ['cell_temperature_max','cell_temperature_min'].forEach(function(k){var n=S[k+'_no'];txt(k+'_no',ok(n)?' · sensor '+Math.round(n):'')});
 
   /* footer */
   txt('mfr',S.bms_manufacturer?S.bms_manufacturer+' HV battery':'Dyness HV');
@@ -389,7 +393,7 @@ if(location.protocol==='file:'||/[?&]mock\b/.test(location.search))(function(){
     soc=Math.max(5,Math.min(100,soc+p/27700/3600*100*40)); /* 40x faster than real time */
     d=m==='alarm'?64+Math.sin(t/3)*3:m==='discharging'?27+Math.sin(t/6)*4:11+Math.sin(t/6)*3;avg=3.18+soc*.0026;
     U('voltage',v);U('current',i);U('power',p);U('soc',soc);U('soh',98);U('cycle_count',214);
-    U('cell_voltage_max',avg+d/2000);U('cell_voltage_min',avg-d/2000);U('cell_voltage_delta',d);
+    U('cell_voltage_max',avg+d/2000);U('cell_voltage_min',avg-d/2000);U('cell_voltage_delta',d);U('cell_voltage_max_no',16);U('cell_voltage_min_no',7);U('cell_temperature_max_no',1);U('cell_temperature_min_no',3);
     U('cell_temperature_max',24.6+Math.sin(t/40));U('cell_temperature_min',22.9+Math.sin(t/40));U('bms_temperature',27.3+Math.sin(t/30));
     U('charge_voltage_limit',350.4);U('discharge_voltage_limit',268.8);
     U('max_charge_current',m==='alarm'?0:37);U('max_discharge_current',37);
